@@ -38,7 +38,7 @@ Enemy* Enemy::Create(Type type, KamataEngine::Model* bulletModel, std::list<Bull
 
 void Enemy::Initialize(Camera* camera, const Vector3& position) {
 
-	assert(model);
+	assert(model_);
 
 	camera_ = camera;
 	// 初期化
