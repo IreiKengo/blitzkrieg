@@ -5,15 +5,17 @@
 #include <algorithm>
 #include <cassert>
 #include <numbers>
+#include "Bullet.h"
 
 using namespace KamataEngine;
 
-void Player::Initialize(KamataEngine::Model* model, Model* modelAttack, KamataEngine::Camera* camera, const Vector3& position) {
+void Player::Initialize(KamataEngine::Camera* camera, const Vector3& position) {
 
 	// NULLポインタチェック
-	assert(model);
+	assert(model_);
+	assert(modelAttack_);
+	assert(modelBullet_);
 
-	model_ = model;
 
 	// ワールド変換の初期化
 	worldTransform_.Initialize();
@@ -21,7 +23,6 @@ void Player::Initialize(KamataEngine::Model* model, Model* modelAttack, KamataEn
 
 	worldTransform_.rotation_.y = std::numbers::pi_v<float> / 2.0f;
 
-	modelAttack_ = modelAttack;
 	worldTransformAttack_.Initialize();
 	worldTransformAttack_.translation_ = worldTransform_.translation_;
 	worldTransformAttack_.rotation_ = worldTransform_.rotation_;
@@ -35,6 +36,8 @@ void Player::Initialize(KamataEngine::Model* model, Model* modelAttack, KamataEn
 	CollisionMapInfo info = {};
 	info.move = {};
 	UpdateOnGround(info); // 初期座標で接地フラグを確認
+
+	attackType = AttackType::kUnknown;
 }
 
 // 移動入力
@@ -123,6 +126,136 @@ void Player::Turn() {
 	// 滑らかに回転（kTurnSpeedは0.1~0.3くらいが自然）
 	worldTransform_.rotation_.y = EaseInOut(worldTransform_.rotation_.y, targetY, kTurnSpeed);
 }
+
+void Player::ChargeAttack() {
+
+	// 攻撃速度
+	const Vector3 attackVelocity = {0.8f, 0.0f, 0.0f};
+
+	switch (attackPhase_) {
+		// 溜め
+	case AttackPhase::kReservoir:
+	default: {
+		velocity_ = {};
+		float t = static_cast<float>(attackParameter_) / reservoirTime;
+		worldTransform_.scale_.z = EaseInOut(1.0f, 0.3f, t);
+		worldTransform_.scale_.y = EaseInOut(1.0f, 1.6f, t);
+		// 前進動作に移行
+		if (attackParameter_ >= reservoirTime) {
+			attackPhase_ = AttackPhase::kAction;
+			attackParameter_ = 0.0f; // カウンターリセット
+		}
+		break;
+	}
+		// 突進
+	case AttackPhase::kAction: {
+		if (lrDirection_ == LRDirection::kRight) {
+			velocity_ = +attackVelocity;
+		} else {
+			velocity_ = -attackVelocity;
+		}
+		float t = static_cast<float>(attackParameter_) / kActionTime;
+		worldTransform_.scale_.z = EaseInOut(0.3f, 1.3f, t);
+		worldTransform_.scale_.y = EaseInOut(1.6f, 0.7f, t);
+		// 余韻動作に移行
+		if (attackParameter_ >= kActionTime) {
+			attackPhase_ = AttackPhase::kRecovery;
+			attackParameter_ = 0.0f; // カウンターリセット
+		}
+	} break;
+		// 余韻
+	case AttackPhase::kRecovery: {
+		velocity_ = {};
+		float t = static_cast<float>(attackParameter_) / recoveryTime;
+		worldTransform_.scale_.z = EaseInOut(1.3f, 1.0f, t);
+		worldTransform_.scale_.y = EaseInOut(0.7f, 1.0f, t);
+
+		// 通常行動に戻る
+		if (attackParameter_ >= recoveryTime) {
+			if (onGround_) {
+				behaviorRequest_ = Behavior::kRoot;
+			} else {
+				behaviorRequest_ = Behavior::kAir;
+			}
+		}
+		break;
+	}
+	}
+}
+
+void Player::ShotAttack() {
+
+		velocity_ = {0.0f, 0.0f, 0.0f};
+	switch (attackPhase_) {
+	case AttackPhase::kReservoir:
+		if (attackParameter_ >= 5.0f) {
+			attackPhase_ = AttackPhase::kAction;
+			attackParameter_ = 0.0f;
+
+			// 弾を発射
+			FireBullet();
+		}
+		break;
+
+	case AttackPhase::kAction:
+		if (attackParameter_ >= 5.0f) {
+			attackPhase_ = AttackPhase::kRecovery;
+			attackParameter_ = 0.0f;
+		}
+		break;
+
+	case AttackPhase::kRecovery:
+		velocity_ = {0.0f, 0.0f, 0.0f};
+		if (attackParameter_ >= 8.0f) {
+			attackPhase_ = AttackPhase::kUnknown;
+			if (onGround_)
+			{
+				behaviorRequest_ = Behavior::kRoot;
+			} else {
+				behaviorRequest_ = Behavior::kAir;
+			}
+			
+			attackParameter_ = 0.0f;
+			attackCooldown_ = 2.0f;
+		}
+		break;
+
+	case AttackPhase::kUnknown:
+		break;
+	}
+	
+}
+
+void Player::FireBullet() 
+{
+
+	
+	if (lrDirection_ == LRDirection::kRight) {
+		shotDir_ = {1.0f, 0.0f, 0.0f};
+	}else{
+		shotDir_ = {-1.0f, 0.0f, 0.0f}; 
+	}
+
+
+	// 弾の飛ぶスピード
+	const float kBulletSpeed = 0.5f;
+
+	// 向いている方に合わせた速度ベクトル
+	Vector3 bulletVelocity = shotDir_ * kBulletSpeed;
+
+	Vector3 spawnPosition = worldTransform_.translation_ + shotDir_ * 0.5f;
+
+	if (bullets_) {
+		Bullet* newBullet = new Bullet();
+		newBullet->SetMapChipField(mapChipField_);
+		newBullet->Initialize(modelBullet_, camera_, spawnPosition, bulletVelocity, kShotDistanceMax);
+		bullets_->push_back(newBullet);
+	}
+
+
+}
+
+#pragma region マップとの衝突判定
 
 void Player::CheckMapCollision(CollisionMapInfo& info) {
 
@@ -322,6 +455,8 @@ void Player::CheckMapCollisionLeft(CollisionMapInfo& info) {
 	}
 }
 
+#pragma endregion
+
 std::array<Vector3, Player::kNumCorner> Player::GetCorners(const Vector3& center) const {
 	std::array<Vector3, kNumCorner> corners = {};
 
@@ -417,7 +552,7 @@ void Player::OnCollision(const Enemy* enemy) {
 	behaviorRequest_ = Behavior::kDeath;
 }
 
-void Player::OnCollision(const EnemyBullet* bullet) {
+void Player::OnCollision(const Bullet* bullet) {
 
 	if (behavior_ == Behavior::kDeath || isDead_) {
 		return;
@@ -508,64 +643,22 @@ void Player::BehaviorAttackInitialize() {
 }
 void Player::BehaviorAttackUpdate() {
 
-	const Vector3 attackVelocity = {0.8f, 0.0f, 0.0f};
-
-	// 攻撃動作用の速度
-	Vector3 velocity{};
-
 	// 予備動作
 	attackParameter_ += 1.0f * gTimeScale;
 
-	switch (attackPhase_) {
-		// 溜め
-	case AttackPhase::kReservoir:
-	default: {
-		velocity = {};
-		float t = static_cast<float>(attackParameter_) / reservoirTime;
-		worldTransform_.scale_.z = EaseInOut(1.0f, 0.3f, t);
-		worldTransform_.scale_.y = EaseInOut(1.0f, 1.6f, t);
-		// 前進動作に移行
-		if (attackParameter_ >= reservoirTime) {
-			attackPhase_ = AttackPhase::kAction;
-			attackParameter_ = 0.0f; // カウンターリセット
-		}
+	switch (attackType) {
+	case AttackType::kChargeAttack:
+		ChargeAttack();
 		break;
-	}
-		// 突進
-	case AttackPhase::kAction: {
-		if (lrDirection_ == LRDirection::kRight) {
-			velocity = +attackVelocity;
-		} else {
-			velocity = -attackVelocity;
-		}
-		float t = static_cast<float>(attackParameter_) / kActionTime;
-		worldTransform_.scale_.z = EaseInOut(0.3f, 1.3f, t);
-		worldTransform_.scale_.y = EaseInOut(1.6f, 0.7f, t);
-		// 余韻動作に移行
-		if (attackParameter_ >= kActionTime) {
-			attackPhase_ = AttackPhase::kRecovery;
-			attackParameter_ = 0.0f; // カウンターリセット
-		}
-	} break;
-		// 余韻
-	case AttackPhase::kRecovery: {
-		velocity = {};
-		float t = static_cast<float>(attackParameter_) / recoveryTime;
-		worldTransform_.scale_.z = EaseInOut(1.3f, 1.0f, t);
-		worldTransform_.scale_.y = EaseInOut(0.7f, 1.0f, t);
-
-		// 通常行動に戻る
-		if (attackParameter_ >= recoveryTime) {
-			behaviorRequest_ = Behavior::kRoot;
-		}
+	case AttackType::kShotAttack:
+		ShotAttack();
 		break;
-	}
 	}
 
 	// 衝突情報を初期化
 	CollisionMapInfo collisionMapInfo;
 	// 移動量に速度の値をコピー
-	collisionMapInfo.move = velocity * gTimeScale;
+	collisionMapInfo.move = velocity_ * gTimeScale;
 
 	collisionMapInfo.landing = false;
 	collisionMapInfo.hitWall = false;
@@ -591,20 +684,16 @@ void Player::BehaviorAttackUpdate() {
 	worldTransformAttack_.scale_ = {1, 1, 1};
 }
 
-//デス演出
-void Player::BehaviorDeathInitialize()
-{
+// デス演出
+void Player::BehaviorDeathInitialize() {
 	deathTimer_ = 0.0f;
-	
-	velocity_ = {0.0f,0.3f,0.3f};
-	
 
+	velocity_ = {0.0f, 0.3f, 0.3f};
 }
-void Player::BehaviorDeathUpdate() 
-{
+void Player::BehaviorDeathUpdate() {
 	deathTimer_ += deltaTime_;
-	 
-	//落下速度
+
+	// 落下速度
 	velocity_.y -= kGravityAcceleration / 60.0f;
 
 	// 速度制限
@@ -613,11 +702,9 @@ void Player::BehaviorDeathUpdate()
 	worldTransform_.translation_ += velocity_;
 	worldTransform_.rotation_.z += 0.1f;
 
-	//衝突情報を初期化
+	// 衝突情報を初期化
 	CollisionMapInfo collisionMapInfo;
 	collisionMapInfo.move = velocity_;
-	
-
 
 	if (deathTimer_ >= kDeathDuration) {
 		isDead_ = true;
@@ -749,13 +836,10 @@ void Player::BehaviorWallUpdate() {
 	}
 }
 
-
-
-void Player::Draw() 
-{
+void Player::Draw() {
 	// 3Dモデルを描画
 	model_->Draw(worldTransform_, *camera_);
-	if (behavior_ == Behavior::kAttack) {
+	if (behavior_ == Behavior::kAttack && attackType == AttackType::kChargeAttack) {
 		switch (attackPhase_) {
 		case AttackPhase::kReservoir:
 			break;
@@ -769,7 +853,6 @@ void Player::Draw()
 
 void Player::Update() {
 
-
 	if (behavior_ != Behavior::kDeath && gameScene_ != nullptr) {
 		if (!gameScene_->IsGameStart()) {
 			WorldTransformUpdate(worldTransform_);
@@ -777,8 +860,6 @@ void Player::Update() {
 		}
 	}
 
-
-	
 	if (behaviorRequest_ != Behavior::kUnknown) {
 		// 振るまいを変更する
 		behavior_ = behaviorRequest_;
@@ -821,21 +902,27 @@ void Player::Update() {
 			}
 		}
 
-		if (Input::GetInstance()->TriggerKey(DIK_J)) {
-			attackInputTimer_ = kAttackBufferTime_;
+
+		if (behavior_ != Behavior::kAttack) {
+		
+			if (Input::GetInstance()->TriggerKey(DIK_J)) {
+				attackInputTimer_ = kAttackBufferTime_;
+				attackType = AttackType::kChargeAttack;
+			} else if (Input::GetInstance()->TriggerKey(DIK_K)) {
+				attackInputTimer_ = kAttackBufferTime_;
+				attackType = AttackType ::kShotAttack;
+			}
 		}
+
 		if (attackInputTimer_ > 0.0f) {
 			attackInputTimer_ -= (1.0f / 60.0f) * gTimeScale;
 		}
+		
 
 		if (justJumpedTimer_ > 0.0f) {
 			justJumpedTimer_ -= (1.0f / 60.0f) * gTimeScale;
 		}
-
 	}
-
-	
-
 
 	switch (behavior_) {
 	case Behavior::kRoot:

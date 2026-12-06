@@ -1,6 +1,6 @@
 #define NOMINMAX
 #include "Enemy.h"
-#include "EnemyBullet.h"
+#include "Bullet.h"
 #include "GameScene.h"
 #include "MapChipField.h"
 #include "Player.h"
@@ -13,7 +13,7 @@
 
 using namespace KamataEngine;
 
-Enemy* Enemy::Create(Type type, KamataEngine::Model* bulletModel, std::list<EnemyBullet*>* enemyBullets, KamataEngine::Model* chargeEnemyModel, KamataEngine::Model* shotEnemyModel) {
+Enemy* Enemy::Create(Type type, KamataEngine::Model* bulletModel, std::list<Bullet*>* enemyBullets, KamataEngine::Model* chargeEnemyModel, KamataEngine::Model* shotEnemyModel) {
 
 	Enemy* enemy_ = nullptr;
 
@@ -156,6 +156,26 @@ void Enemy::OnCollision(const Player* player) {
 		};
 		gameScene_->CreateHitEffect(effectPos);
 	}
+}
+
+void Enemy::OnCollision(const Bullet* bullet) {
+
+	if (behavior_ == Behavior::kDeath) {
+		// 敵がやられているなら何もしない
+		return;
+	}
+	
+		// 敵の振るまいをデス演出に変更
+		behaviorRequest_ = Behavior::kDeath;
+
+		
+		Vector3 effectPos = {
+		    (GetWorldPosition() + bullet->GetWorldPosition()).x / 2.0f, // x
+		    (GetWorldPosition() + bullet->GetWorldPosition()).y / 2.0f, // y
+		    (GetWorldPosition() + bullet->GetWorldPosition()).z / 2.0f, // z
+		};
+		gameScene_->CreateHitEffect(effectPos);
+	
 }
 
 #pragma region マップの衝突判定

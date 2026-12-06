@@ -5,7 +5,7 @@
 class GameScene;
 class Player;
 class MapChipField;
-class EnemyBullet;
+class Bullet;
 
 class Enemy {
 
@@ -49,7 +49,7 @@ public:
 		kDeath,        // デス演出
 	};
 
-	static Enemy* Create(Type type, KamataEngine::Model* bulletModel, std::list<EnemyBullet*>* enemyBullets, KamataEngine::Model* chargeEnemyModel, KamataEngine::Model* shotEnemyModel);
+	static Enemy* Create(Type type, KamataEngine::Model* bulletModel, std::list<Bullet*>* enemyBullets, KamataEngine::Model* chargeEnemyModel, KamataEngine::Model* shotEnemyModel);
 
 	virtual ~Enemy() = default;
 
@@ -63,6 +63,7 @@ public:
 	AABB GetAABB() const;
 	// 衝突応答
 	void OnCollision(const Player* player);
+	void OnCollision(const Bullet* bullet);
 	// デスフラグのgetter
 	bool IsDead() const { return isDead_; }
 	bool IsCollisionDisabled() const { return isCollisionDisabled_; }

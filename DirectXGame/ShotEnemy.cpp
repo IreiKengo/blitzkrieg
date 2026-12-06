@@ -1,5 +1,5 @@
 #include "ShotEnemy.h"
-#include "EnemyBullet.h"
+#include "Bullet.h"
 #include "MapChipField.h"
 #include "Player.h"
 #include <cmath>
@@ -58,6 +58,7 @@ void ShotEnemy::UpdateChase(const Player* player)
 		velocity_ = {0.0f, 0.0f, 0.0f};
 		// プレイヤーの方向に向く
 		float dirX = (d.x >= 0.0f) ? 1.0f : -1.0f;
+		
 		shotDir_ = {dirX, 0.0f, 0.0f};
 		return;
 	}
@@ -129,7 +130,7 @@ void ShotEnemy::FireBullet()
 	Vector3 spawnPosition = worldTransform_.translation_ + shotDir_ * 0.5f;
 
 	if (enemyBullets_) {
-		EnemyBullet* newBullet = new EnemyBullet();
+		Bullet* newBullet = new Bullet();
 		newBullet->SetMapChipField(mapChipField_);
 		newBullet->Initialize(bulletModel_, camera_, spawnPosition, bulletVelocity);
 		enemyBullets_->push_back(newBullet);

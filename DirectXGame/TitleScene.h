@@ -8,7 +8,7 @@
 class Skydome;
 class MapChipField;
 class CameraController;
-class EnemyBullet;
+class Bullet;
 class Fade;
 
 class TitleScene : public IScene
@@ -74,7 +74,7 @@ private:
 
 	std::list<Enemy*> enemies_;
 
-	std::list<EnemyBullet*> enemyBullets_;
+	std::list<Bullet*> enemyBullets_;
 	
 
 

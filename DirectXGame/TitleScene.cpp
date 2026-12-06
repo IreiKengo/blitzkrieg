@@ -5,7 +5,7 @@
 #include "CameraController.h"
 #include "Math.h"
 #include "Enemy.h"
-#include "EnemyBullet.h"
+#include "Bullet.h"
 #include "Fade.h"
 #include "ModelManager.h"
 

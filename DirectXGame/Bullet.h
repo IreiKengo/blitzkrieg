@@ -4,9 +4,9 @@
 
 class MapChipField;
 
-class EnemyBullet {
+class Bullet {
 public:
-	void Initialize(KamataEngine::Model* model, KamataEngine::Camera* camera, const KamataEngine::Vector3& position, const KamataEngine::Vector3& velocity);
+	void Initialize(KamataEngine::Model* model, KamataEngine::Camera* camera, const KamataEngine::Vector3& position, const KamataEngine::Vector3& velocity, float maxDistance = 10.0f);
 	void Update();
 	void Draw();
 	bool IsDead() const { return isDead_; }
@@ -15,6 +15,7 @@ public:
 	KamataEngine::Vector3 GetWorldPosition() const;
 
 	void SetMapChipField(MapChipField* mapChipField) { mapChipField_ = mapChipField; }
+	
 
 private:
 	KamataEngine::Model* model_ = nullptr;
@@ -29,6 +30,9 @@ private:
 	// 当たり判定用のサイズ設定
 	const float kWidth = 0.4f;
 	const float kHeight = 0.4f;
+
+	KamataEngine::Vector3 startPosition_ = {};//発射時の座標
+	float maxDistance_ = 30.0f;//有効距離
 
 	void CheckMapCollision();
 

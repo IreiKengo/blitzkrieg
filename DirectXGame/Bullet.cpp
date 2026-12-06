@@ -1,10 +1,10 @@
-#include "EnemyBullet.h"
+#include "Bullet.h"
 #include <cassert>
 #include "MapChipField.h"
 
 using namespace KamataEngine;
 
-void EnemyBullet::Initialize(Model* model, Camera* camera, const Vector3& position, const Vector3& velocity) {
+void Bullet::Initialize(Model* model, Camera* camera, const Vector3& position, const Vector3& velocity, float maxDistance) {
 	assert(model);
 	model_ = model;
 	camera_ = camera;
@@ -15,9 +15,11 @@ void EnemyBullet::Initialize(Model* model, Camera* camera, const Vector3& positi
 	velocity_ = velocity;
 	isDead_ = false;
 	deathTimer_ = 0.0f;
+	startPosition_ = position;
+	maxDistance_ = maxDistance;
 }
 
-void EnemyBullet::Update() {
+void Bullet::Update() {
 	if (isDead_) {
 		return;
 	}
@@ -25,6 +27,14 @@ void EnemyBullet::Update() {
 
 	// 移動処理
 	worldTransform_.translation_ += velocity_;
+
+	Vector3 diff = worldTransform_.translation_ - startPosition_;
+	float distSq = (diff.x * diff.x) + (diff.y * diff.y) + (diff.z * diff.z);
+
+	if (distSq >= maxDistance_ * maxDistance_) {
+		isDead_ = true;
+		return;
+	}
 
 	// 一定時間（3秒）経過したら消滅
 	deathTimer_ += kDeltaTime;
@@ -37,16 +47,16 @@ void EnemyBullet::Update() {
 	CheckMapCollision();
 }
 
-void EnemyBullet::Draw() {
+void Bullet::Draw() {
 	if (!isDead_)
 	{
 		model_->Draw(worldTransform_, *camera_);
 	}
 }
 
-Vector3 EnemyBullet::GetWorldPosition() const { return {worldTransform_.matWorld_.m[3][0], worldTransform_.matWorld_.m[3][1], worldTransform_.matWorld_.m[3][2]}; }
+Vector3 Bullet::GetWorldPosition() const { return {worldTransform_.matWorld_.m[3][0], worldTransform_.matWorld_.m[3][1], worldTransform_.matWorld_.m[3][2]}; }
 
-void EnemyBullet::CheckMapCollision()
+void Bullet::CheckMapCollision()
 {
 
 	if (!mapChipField_)
@@ -65,7 +75,7 @@ void EnemyBullet::CheckMapCollision()
 
 }
 
-AABB EnemyBullet::GetAABB() const {
+AABB Bullet::GetAABB() const {
 	Vector3 worldPos = GetWorldPosition();
 	float halfW = kWidth / 2.0f;
 	float halfH = kHeight / 2.0f;
@@ -76,7 +86,7 @@ AABB EnemyBullet::GetAABB() const {
 	return aabb;
 }
 
-void EnemyBullet::OnCollision() 
+void Bullet::OnCollision() 
 {
 
 	isDead_ = true;

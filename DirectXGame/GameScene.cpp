@@ -1,22 +1,21 @@
 #include "GameScene.h"
+#include "Bullet.h"
 #include "CameraController.h"
 #include "DeathParticles.h"
 #include "Enemy.h"
-#include "EnemyBullet.h"
 #include "Fade.h"
 #include "HitEffect.h"
+#include "ModelManager.h"
 #include "Player.h"
 #include "Skydome.h"
 #include <cmath>
 #include <numbers>
-#include "ModelManager.h"
 
 using namespace KamataEngine;
 
 void GameScene::Initialize() {
 	ModelManager::GetInstance()->GetModel("block");
 	ModelManager::GetInstance()->GetModel("deathParticle");
-
 
 	// ワールドトランスフォームの初期化
 	worldTransform_.Initialize();
@@ -35,16 +34,14 @@ void GameScene::Initialize() {
 	player_ = new Player();
 	// 自キャラの初期化
 
+	player_->SetModel(ModelManager::GetInstance()->GetModel("player", true), ModelManager::GetInstance()->GetModel("attack_effect", true), ModelManager::GetInstance()->GetModel("enemyBullet"));
+	player_->SetBulletlist(&playerBullets_);
 	player_->SetMapChipField(mapChipField_);
 
 	// 座標をマップチップ番号で指定
 	Vector3 playerPosition = mapChipField_->GetMapChipPositionByIndex(1, 18);
 	player_->SetGameScene(this);
-	player_->Initialize(
-		ModelManager::GetInstance()->GetModel("player", true),
-		ModelManager::GetInstance()->GetModel("attack_effect", true),
-		&camera_, playerPosition);
-
+	player_->Initialize(&camera_, playerPosition);
 
 	// デバッグカメラの生成
 	debugCamera_ = new DebugCamera(WinApp::kWindowWidth, WinApp::kWindowHeight);
@@ -63,11 +60,7 @@ void GameScene::Initialize() {
 	CController_->Initialize(&camera_);
 	CController_->SetTargetOffset({-0.0f, 2.0f, -20.0f});
 
-	CameraController::Rect cameraArea = {
-		blockBounds.left + 12.0f, 
-		blockBounds.right - 12.0f, 
-		blockBounds.bottom + 6.0f,
-		blockBounds.top + 6.0f};
+	CameraController::Rect cameraArea = {blockBounds.left + 12.0f, blockBounds.right - 12.0f, blockBounds.bottom + 6.0f, blockBounds.top + 6.0f};
 	CController_->SetMovableArea(cameraArea);
 
 	float centerWorldY = mapChipField_->GetBlockCenterYWorld();
@@ -79,18 +72,17 @@ void GameScene::Initialize() {
 	// リセット
 	CController_->Reset();
 
-
 	std::vector<EnemySpawnData> enemySpawnList = {
 	    {17, 14, Enemy::Type::kCharge},
 	    {26, 13, Enemy::Type::kShot  },
-	    //{35, 10, Enemy::Type::kShot},
-	    //{63, 13, Enemy::Type::kShot  },
-	    //{71, 12, Enemy::Type::kCharge},
-	    //{83, 12, Enemy::Type::kShot  },
-	    //{83, 17, Enemy::Type::kCharge},
-	    //{60, 1,  Enemy::Type::kShot  },
-	    //{72, 1,  Enemy::Type::kCharge},
-	    //{93, 1,  Enemy::Type::kShot  }
+	    {35, 10, Enemy::Type::kShot},
+	    {63, 13, Enemy::Type::kShot  },
+	    {71, 12, Enemy::Type::kCharge},
+	    {83, 12, Enemy::Type::kShot  },
+	    {83, 17, Enemy::Type::kCharge},
+	    {60, 1,  Enemy::Type::kShot  },
+	    {72, 1,  Enemy::Type::kCharge},
+	    {93, 1,  Enemy::Type::kShot  }
 	};
 	SpawnEnemies(enemySpawnList);
 
@@ -100,7 +92,6 @@ void GameScene::Initialize() {
 	fade_ = new Fade();
 	fade_->Initialize();
 	fade_->Start(Fade::Status::FadeIn, 1.0f);
-
 
 	HitEffect::SetModel(ModelManager::GetInstance()->GetModel("particle"));
 	HitEffect::SetCamera(&camera_);
@@ -137,7 +128,6 @@ void GameScene::Initialize() {
 	isClearSlow_ = false;
 	clearTimer_ = 0.0f;
 	gTimeScale = 1.0f;
-	
 }
 
 void GameScene::Update() {
@@ -161,7 +151,6 @@ void GameScene::Update() {
 		return false;
 	});
 
-
 	// デバッグカメラの更新
 	debugCamera_->Update();
 #ifdef _DEBUG
@@ -178,7 +167,7 @@ void GameScene::Update() {
 		fade_->Update();
 		if (fade_->IsFinished()) {
 			fade_->Start(Fade::Status::FadeOut, 1.0f);
-			CController_->StartStartDirection(10.0f);
+			 CController_->StartStartDirection(10.0f);
 			phase_ = Phase::kStartDirection;
 		}
 		// 天球の更新
@@ -258,6 +247,10 @@ void GameScene::Update() {
 			bullet->Update();
 		}
 
+		for (auto& bullet : playerBullets_) {
+			bullet->Update();
+		}
+
 		// すべての当たり判定を行う
 		if (!isClearSlow_) {
 			CheckAllCollisions();
@@ -274,15 +267,10 @@ void GameScene::Update() {
 				isClearSlow_ = true;
 				clearTimer_ = 0.0f;
 				gTimeScale = kSlowTimeScale;
-				
-				CameraController::Rect zoomCameraArea = {
-				    blockBounds.left,
-					blockBounds.right,
-				    blockBounds.bottom+4.0f, 
-				    blockBounds.top + 10.0f};
+
+				CameraController::Rect zoomCameraArea = {blockBounds.left, blockBounds.right, blockBounds.bottom + 4.0f, blockBounds.top + 10.0f};
 				CController_->SetMovableArea(zoomCameraArea);
 
-				
 				CController_->SetTargetOffset({0.0f, -1.5f, -10.0f});
 
 				// 弾を全て消す
@@ -290,13 +278,17 @@ void GameScene::Update() {
 					delete bullet;
 				}
 				enemyBullets_.clear();
+				for (auto bullet : playerBullets_) {
+					delete bullet;
+				}
+				playerBullets_.clear();
 			}
 		}
 
 		// カメラコントローラーの更新
 		CController_->Update();
 		if (isClearSlow_) {
-			
+
 			camera_.UpdateMatrix();
 		}
 		// カメラの処理
@@ -393,6 +385,23 @@ void GameScene::Update() {
 		}
 		return false;
 	});
+
+	// 消滅した弾を削除
+	enemyBullets_.remove_if([](Bullet* bullet) {
+		if (bullet->IsDead()) {
+			delete bullet;
+			return true;
+		}
+		return false;
+	});
+
+	playerBullets_.remove_if([](Bullet* bullet) {
+		if (bullet->IsDead()) {
+			delete bullet;
+			return true;
+		}
+		return false;
+	});
 }
 
 void GameScene::Draw() {
@@ -432,6 +441,10 @@ void GameScene::Draw() {
 	// 自キャラの描画
 	if (!player_->IsDead()) {
 		player_->Draw();
+	}
+
+	for (auto& bullet : playerBullets_) {
+		bullet->Draw();
 	}
 
 	for (DeathParticles* particles : deathParticles_) {
@@ -542,7 +555,7 @@ void GameScene::CheckAllCollisions() {
 		AABB playerAABB = player_->GetAABB();
 
 		// 発生しているすべての敵弾と判定
-		for (EnemyBullet* bullet : enemyBullets_) {
+		for (Bullet* bullet : enemyBullets_) {
 			// すでに消滅フラグが立っている弾は無視
 			if (bullet->IsDead())
 				continue;
@@ -558,6 +571,34 @@ void GameScene::CheckAllCollisions() {
 		}
 	}
 #pragma endregion
+
+#pragma region 自キャラの弾と敵の当たり判定
+
+	for (Bullet* bullet : playerBullets_) {
+		if (bullet->IsDead()) {
+			continue;
+		}
+
+		AABB bulletAABB = bullet->GetAABB();
+
+		for (Enemy* enemy : enemies_) {
+			if (enemy->IsCollisionDisabled() || enemy->IsDefeated()) {
+				continue;
+			}
+
+			AABB enemyAABB = enemy->GetAABB();
+
+			if (IsCollision(bulletAABB, enemyAABB)) {
+				enemy->OnCollision(bullet);
+				bullet->OnCollision();
+				break;
+			}
+		}
+	}
+
+#pragma endregion
+
+
 }
 
 void GameScene::ChangePhase() {
@@ -572,7 +613,7 @@ void GameScene::ChangePhase() {
 			result = GameResult::Clear;
 			Audio::GetInstance()->StopWave(voiceHandle);
 			if (fade_) {
-				fade_->Start(Fade::Status::FadeOut, 0.25f, {1.0f,1.0f,1.0f});
+				fade_->Start(Fade::Status::FadeOut, 0.25f, {1.0f, 1.0f, 1.0f});
 			}
 		} else if (player_->GetBehavior() == Player::Behavior::kDeath) {
 			CController_->ClearTarget(); // カメラをその場に固定
@@ -601,13 +642,11 @@ void GameScene::CreateHitEffect(const Vector3& position) {
 	hitEffects_.push_back(newHitEffect);
 }
 
-void GameScene::CreateDeathParticles(const KamataEngine::Vector3& position)
-{
+void GameScene::CreateDeathParticles(const KamataEngine::Vector3& position) {
 
 	DeathParticles* newParticles = new DeathParticles();
-	newParticles->Initialize(ModelManager::GetInstance()->GetModel("deathParticle",true), &camera_, position);
+	newParticles->Initialize(ModelManager::GetInstance()->GetModel("deathParticle", true), &camera_, position);
 	deathParticles_.push_back(newParticles);
-
 }
 
 GameScene::~GameScene() {
@@ -625,22 +664,18 @@ GameScene::~GameScene() {
 	delete operateSprite;
 	delete arrowSprite_;
 
-	
 	delete player_;
-	
 
 	for (DeathParticles* particles : deathParticles_) {
 		delete particles;
 	}
 	deathParticles_.clear();
 
-	
 	for (HitEffect* hitEffect : hitEffects_) {
 		delete hitEffect;
 	}
 	hitEffects_.clear();
 
-	
 	for (std::vector<WorldTransform*>& worldTransformBlockLine : worldTransformBlocks_) {
 		for (WorldTransform* worldTransformBlock : worldTransformBlockLine) {
 			delete worldTransformBlock;
@@ -650,20 +685,23 @@ GameScene::~GameScene() {
 
 	delete debugCamera_;
 	delete skydome_;
-	
+
 	delete mapChipField_;
 
-	
 	for (Enemy* enemy : enemies_) {
 		delete enemy;
 	}
 	enemies_.clear();
 
-	
-	for (EnemyBullet* bullet : enemyBullets_) {
+	for (Bullet* bullet : enemyBullets_) {
 		delete bullet;
 	}
 	enemyBullets_.clear();
+
+	for (Bullet* bullet : playerBullets_) {
+		delete bullet;
+	}
+	playerBullets_.clear();
 
 	delete fade_;
 	delete CController_;
@@ -672,9 +710,8 @@ GameScene::~GameScene() {
 void GameScene::SpawnEnemies(const std::vector<EnemySpawnData>& spawnDatas) {
 
 	Model* modeEnemyBullet = ModelManager::GetInstance()->GetModel("enemyBullet");
-	Model* modeChargeEnemy = ModelManager::GetInstance()->GetModel("chargeEnemy",true);
-	Model* modeShotEnemy = ModelManager::GetInstance()->GetModel("shotEnemy",true);
-
+	Model* modeChargeEnemy = ModelManager::GetInstance()->GetModel("chargeEnemy", true);
+	Model* modeShotEnemy = ModelManager::GetInstance()->GetModel("shotEnemy", true);
 
 	for (const auto& data : spawnDatas) {
 		Enemy* newEnemy = Enemy::Create(data.type, modeEnemyBullet, &enemyBullets_, modeChargeEnemy, modeShotEnemy);
@@ -734,7 +771,7 @@ void GameScene::UpdateEnemyArrow() {
 
 	// 3. プレイヤーの頭上の3D座標を設定
 	Vector3 arrowWorldPos = playerPosition;
-	arrowWorldPos.y += 1.2f; // ★プレイヤーの少し頭上に配置（お好みで調整）
+	arrowWorldPos.y += 1.2f;
 
 	Matrix4x4 matViewProjection = camera_.matView * camera_.matProjection;
 	Matrix4x4 matViewport = MakeViewportMatrix(0, 0, WinApp::kWindowWidth, WinApp::kWindowHeight, 0.0f, 1.0f);

@@ -2,21 +2,21 @@
 #include "KamataEngine.h"
 #include <vector>
 #include <array>
+#include <list>
 #include "ICameraTarget.h"
 #include "Math.h"
 
 class MapChipField;
 class Enemy;
 class DeathParticles;
-class EnemyBullet;
+class Bullet;
 class GameScene;
 
 
 class Player : public ICameraTarget {
 public:
 
-	 // 基本的な列挙型・構造体
-
+	#pragma region 列挙型・構造体
 
 	// 左右向き
 	enum class LRDirection {
@@ -36,37 +36,41 @@ public:
 
 	// マップとの当たり判定情報
 	struct CollisionMapInfo {
-		bool ceiling = false; // 天井衝突
-		bool landing = false; // 着地
-		bool hitWall = false; // 壁接触
-		KamataEngine::Vector3 move = {0.0f,0.0f,0.0f}; // 移動量
+		bool ceiling = false;                            // 天井衝突
+		bool landing = false;                            // 着地
+		bool hitWall = false;                            // 壁接触
+		KamataEngine::Vector3 move = {0.0f, 0.0f, 0.0f}; // 移動量
 	};
 
-	  // 行動状態
-	enum class Behavior
-	{
+	// 行動状態
+	enum class Behavior {
 		kUnknown = -1,
-		kRoot,//通常状態
+		kRoot,   // 通常状態
 		kAir,    // 空中
 		kWall,   // 壁
-		kAttack,//攻撃中
+		kAttack, // 攻撃中
 		kDeath,
 	};
 
-	//攻撃フェーズ（型）
-	enum class AttackPhase 
-	{
+	// 攻撃フェーズ（型）
+	enum class AttackPhase {
 		kUnknown = -1, // 無効な状態
-		kReservoir, // 溜め
+		kReservoir,    // 溜め
 		kAction,       // 突進
 		kRecovery,     // 余韻
 
 	};
-	
+
+	enum class AttackType{
+		kUnknown = -1,
+		kChargeAttack,
+		kShotAttack,
+	};
+#pragma endregion
 
 
 	// 初期化
-	void Initialize(KamataEngine::Model* model, KamataEngine::Model* modelAttack, KamataEngine::Camera* camera, const KamataEngine::Vector3& position);
+	void Initialize(KamataEngine::Camera* camera, const KamataEngine::Vector3& position);
 	// 更新
 	void Update();
 	// 描画
@@ -78,16 +82,23 @@ public:
 	KamataEngine::Vector3 GetVelocity() const override { return velocity_; }
 	KamataEngine::Vector3 GetWorldPosition() const;
 	bool IsDead() const { return isDead_; }
-	bool IsAttack() const { return behavior_ == Behavior::kAttack && attackPhase_ == AttackPhase::kAction; }
+	bool IsAttack() const { return behavior_ == Behavior::kAttack && attackType == AttackType::kChargeAttack && attackPhase_ == AttackPhase::kAction; }
 	Behavior GetBehavior() const { return behavior_; }
 
 
 	// セッター
 	void SetMapChipField(MapChipField* mapChipField) { mapChipField_ = mapChipField; }
+	void SetModel(KamataEngine::Model* modelPlayer, KamataEngine::Model* modelAttack, KamataEngine::Model* modelBullet) {
+		model_ = modelPlayer,
+		modelAttack_ = modelAttack,
+		modelBullet_ = modelBullet;
+	}
+
+	void SetBulletlist(std::list<Bullet*>* bullets) { bullets_ = bullets; }
 
 	// 衝突応答
 	void OnCollision(const Enemy* enemy);
-	void OnCollision(const EnemyBullet* bullet);
+	void OnCollision(const Bullet* bullet);
 
 	// AABB計算
 	AABB GetAABB() const;
@@ -107,11 +118,19 @@ private :
 	// カメラ
 	KamataEngine::Camera* camera_ = nullptr;
 
-
+	AttackType attackType = AttackType::kUnknown;
 
 	// 物理・移動パラメータ
 
 	KamataEngine::Vector3 velocity_ = {};
+
+	KamataEngine::Vector3 shotDir_ = {0.0f, 0.0f, 0.0f};//発射時の固定方向
+	const float kShotDistanceMax = 8.0f;// 届く最大の距離
+	std::list<Bullet*>* bullets_ = nullptr;
+	KamataEngine::Model* modelBullet_ = nullptr;
+	float attackCooldown_ = 0.0f;
+	
+
 
 	// 地上パラメータ
 
@@ -243,6 +262,8 @@ private :
 	static inline const float kDeathLimitFallSpeed = 0.2f; // デス時の最大落下速度
 
 
+	float chargeSpeed_ = 0.35f; // 突進速度
+
 	  // 内部処理系（入力や補助）wallKickSpeed
 
 	// 移動入力
@@ -254,6 +275,10 @@ private :
 
 	void Turn();
 
+	void ChargeAttack();
+	void ShotAttack();
+
+	void FireBullet();
 
 	 // 接地
 	void UpdateOnGround(const CollisionMapInfo& info);
@@ -261,8 +286,6 @@ private :
 
 	// 角の座標をまとめて取得
 	std::array<KamataEngine::Vector3, kNumCorner> GetCorners(const KamataEngine::Vector3& center) const;
-
-	
 
 	   // マップ衝突系
 	void CheckMapCollision(CollisionMapInfo& info);

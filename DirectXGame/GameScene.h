@@ -11,7 +11,7 @@ class DeathParticles;
 class Fade;
 class Player;
 class Skydome;
-class EnemyBullet;
+class Bullet;
 class HitEffect;
 
 // ゲームシーン
@@ -33,6 +33,7 @@ public:
 private:
 	// 自キャラ
 	Player* player_ = nullptr;
+	std::list<Bullet*> playerBullets_;
 
 	// ワールドトランスフォーム
 	KamataEngine::WorldTransform worldTransform_;
@@ -59,7 +60,7 @@ private:
 
 	// 敵
 	std::list<Enemy*> enemies_;
-	std::list<EnemyBullet*> enemyBullets_;
+	std::list<Bullet*> enemyBullets_;
 
 
 	// パーティクル

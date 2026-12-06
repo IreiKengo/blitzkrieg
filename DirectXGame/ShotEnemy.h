@@ -2,13 +2,13 @@
 #include "Enemy.h"
 #include <list>
 
-class EnemyBullet;
+class Bullet;
 
 class ShotEnemy : public Enemy {
 public:
 	ShotEnemy() = default;
 	~ShotEnemy() = default;
-	 void SetBulletInfo(KamataEngine::Model* bulletModel, std::list<EnemyBullet*>* enemyBullets) {
+	 void SetBulletInfo(KamataEngine::Model* bulletModel, std::list<Bullet*>* enemyBullets) {
 		bulletModel_ = bulletModel;
 		enemyBullets_ = enemyBullets;
 	 }
@@ -39,7 +39,7 @@ private:
 	const float kShotDistanceMin = 3.5f; // これより離れていたら遠距離攻撃
 	const float kShotDistanceMax = 10.0f; // 届く最大の距離
 
-	std::list<EnemyBullet*>* enemyBullets_;
+	std::list<Bullet*>* enemyBullets_;
 	KamataEngine::Model* bulletModel_ = nullptr;
 
 	void FireBullet();
