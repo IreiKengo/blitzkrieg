@@ -76,13 +76,13 @@ void GameScene::Initialize() {
 	    {17, 14, Enemy::Type::kCharge},
 	    {26, 13, Enemy::Type::kShot  },
 	    {35, 10, Enemy::Type::kShot},
-	    {63, 13, Enemy::Type::kShot  },
-	    {71, 12, Enemy::Type::kCharge},
-	    {83, 12, Enemy::Type::kShot  },
-	    {83, 17, Enemy::Type::kCharge},
-	    {60, 1,  Enemy::Type::kShot  },
-	    {72, 1,  Enemy::Type::kCharge},
-	    {93, 1,  Enemy::Type::kShot  }
+	    //{d63, 13, Enemy::Type::kShot  },
+	    //{71, 12, Enemy::Type::kCharge},
+	    //{83, 12, Enemy::Type::kShot  },
+	    //{83, 17, Enemy::Type::kCharge},
+	    //{60, 1,  Enemy::Type::kShot  },
+	    //{72, 1,  Enemy::Type::kCharge},
+	    //{93, 1,  Enemy::Type::kShot  }
 	};
 	SpawnEnemies(enemySpawnList);
 
@@ -167,8 +167,8 @@ void GameScene::Update() {
 		fade_->Update();
 		if (fade_->IsFinished()) {
 			fade_->Start(Fade::Status::FadeOut, 1.0f);
-			 CController_->StartStartDirection(10.0f);
-			phase_ = Phase::kStartDirection;
+		//CController_->StartStartDirection(10.0f);
+			phase_ = Phase::kPlay;
 		}
 		// 天球の更新
 		skydome_->Update();

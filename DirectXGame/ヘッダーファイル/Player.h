@@ -195,6 +195,8 @@ private :
 
 	// 接地状態フラグ
 	bool onGround_ = true;
+	//空中攻撃をしたか
+	bool isAirAttack_ = false;
 	// 左右
 	LRDirection lrDirection_ = LRDirection::kRight;
 	// 旋回開始時の速度

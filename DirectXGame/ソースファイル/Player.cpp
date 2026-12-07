@@ -1,11 +1,11 @@
 #define NOMINMAX
 #include "Player.h"
+#include "Bullet.h"
 #include "GameScene.h"
 #include "MapChipField.h"
 #include <algorithm>
 #include <cassert>
 #include <numbers>
-#include "Bullet.h"
 
 using namespace KamataEngine;
 
@@ -15,7 +15,6 @@ void Player::Initialize(KamataEngine::Camera* camera, const Vector3& position) {
 	assert(model_);
 	assert(modelAttack_);
 	assert(modelBullet_);
-
 
 	// ワールド変換の初期化
 	worldTransform_.Initialize();
@@ -38,6 +37,118 @@ void Player::Initialize(KamataEngine::Camera* camera, const Vector3& position) {
 	UpdateOnGround(info); // 初期座標で接地フラグを確認
 
 	attackType = AttackType::kUnknown;
+
+	isAirAttack_ = false;
+
+}
+
+void Player::Draw() {
+	// 3Dモデルを描画
+	model_->Draw(worldTransform_, *camera_);
+	if (behavior_ == Behavior::kAttack && attackType == AttackType::kChargeAttack) {
+		switch (attackPhase_) {
+		case AttackPhase::kReservoir:
+			break;
+		case AttackPhase::kAction:
+		case AttackPhase::kRecovery:
+			modelAttack_->Draw(worldTransformAttack_, *camera_);
+			break;
+		}
+	}
+}
+
+void Player::Update() {
+
+	if (behavior_ != Behavior::kDeath && gameScene_ != nullptr) {
+		if (!gameScene_->IsGameStart()) {
+			WorldTransformUpdate(worldTransform_);
+			return; // カウントダウン中は動きを止める
+		}
+	}
+
+	if (behaviorRequest_ != Behavior::kUnknown) {
+		// 振るまいを変更する
+		behavior_ = behaviorRequest_;
+		// 各振るまいごとの初期化を実行
+		switch (behavior_) {
+		case Behavior::kRoot:
+		default:
+			BehaviorRootInitialize();
+			break;
+		case Behavior::kAir:
+			BehaviorAirInitialize();
+			break;
+		case Behavior::kWall:
+
+			BehaviorWallInitialize();
+			break;
+		case Behavior::kAttack:
+			BehaviorAttackInitialize();
+			break;
+		case Behavior::kDeath:
+
+			BehaviorDeathInitialize();
+			jumpInputTimer_ = 0.0f;
+			attackInputTimer_ = 0.0f;
+			break;
+		}
+		// 振るまいリクエストをリセット
+		behaviorRequest_ = Behavior::kUnknown;
+	}
+
+	if (behavior_ != Behavior::kDeath) {
+		if (Input::GetInstance()->TriggerKey(DIK_SPACE)) {
+			jumpInputTimer_ = jumpBufferTime_;
+		}
+
+		if (jumpInputTimer_ > 0.0f) {
+			jumpInputTimer_ -= (1.0f / 60.0f) * gTimeScale;
+			if (jumpInputTimer_ < 0.0f) {
+				jumpInputTimer_ = 0.0f;
+			}
+		}
+
+		if (behavior_ != Behavior::kAttack) {
+
+			if (Input::GetInstance()->TriggerKey(DIK_J)) {
+				attackInputTimer_ = kAttackBufferTime_;
+				attackType = AttackType::kChargeAttack;
+			} else if (Input::GetInstance()->TriggerKey(DIK_K)) {
+				attackInputTimer_ = kAttackBufferTime_;
+				attackType = AttackType ::kShotAttack;
+			}
+		}
+
+		if (attackInputTimer_ > 0.0f) {
+			attackInputTimer_ -= (1.0f / 60.0f) * gTimeScale;
+		}
+
+		if (justJumpedTimer_ > 0.0f) {
+			justJumpedTimer_ -= (1.0f / 60.0f) * gTimeScale;
+		}
+	}
+
+	switch (behavior_) {
+	case Behavior::kRoot:
+	default:
+		BehaviorRootUpdate();
+		break;
+	case Behavior::kAir:
+		BehaviorAirUpdate();
+		break;
+	case Behavior::kWall:
+		BehaviorWallUpdate();
+		break;
+	case Behavior::kAttack:
+		BehaviorAttackUpdate();
+		break;
+	case Behavior::kDeath:
+		BehaviorDeathUpdate();
+		break;
+	}
+
+	WorldTransformUpdate(worldTransform_);
+	WorldTransformUpdate(worldTransformAttack_);
 }
 
 // 移動入力
@@ -165,7 +276,11 @@ void Player::ChargeAttack() {
 	} break;
 		// 余韻
 	case AttackPhase::kRecovery: {
-		velocity_ = {};
+
+		if (!isAirAttack_) {
+			velocity_ = {};
+		}
+
 		float t = static_cast<float>(attackParameter_) / recoveryTime;
 		worldTransform_.scale_.z = EaseInOut(1.3f, 1.0f, t);
 		worldTransform_.scale_.y = EaseInOut(0.7f, 1.0f, t);
@@ -185,7 +300,10 @@ void Player::ChargeAttack() {
 
 void Player::ShotAttack() {
 
+	if (!isAirAttack_) {
+
 		velocity_ = {0.0f, 0.0f, 0.0f};
+	}
 	switch (attackPhase_) {
 	case AttackPhase::kReservoir:
 		if (attackParameter_ >= 5.0f) {
@@ -194,6 +312,13 @@ void Player::ShotAttack() {
 
 			// 弾を発射
 			FireBullet();
+
+			//空中攻撃はノックバッグ
+			if (isAirAttack_) {
+				float backDir = (lrDirection_ == LRDirection::kRight) ? -1.0f : 1.0f;
+				velocity_.x = backDir * 0.25f;
+				velocity_.y = 0.15f;
+			}
 		}
 		break;
 
@@ -205,16 +330,18 @@ void Player::ShotAttack() {
 		break;
 
 	case AttackPhase::kRecovery:
-		velocity_ = {0.0f, 0.0f, 0.0f};
+		if (onGround_) {
+			velocity_ = {0.0f, 0.0f, 0.0f};
+		}
+
 		if (attackParameter_ >= 8.0f) {
 			attackPhase_ = AttackPhase::kUnknown;
-			if (onGround_)
-			{
+			if (onGround_) {
 				behaviorRequest_ = Behavior::kRoot;
 			} else {
 				behaviorRequest_ = Behavior::kAir;
 			}
-			
+
 			attackParameter_ = 0.0f;
 			attackCooldown_ = 2.0f;
 		}
@@ -223,19 +350,15 @@ void Player::ShotAttack() {
 	case AttackPhase::kUnknown:
 		break;
 	}
-	
 }
 
-void Player::FireBullet() 
-{
+void Player::FireBullet() {
 
-	
 	if (lrDirection_ == LRDirection::kRight) {
 		shotDir_ = {1.0f, 0.0f, 0.0f};
-	}else{
-		shotDir_ = {-1.0f, 0.0f, 0.0f}; 
+	} else {
+		shotDir_ = {-1.0f, 0.0f, 0.0f};
 	}
-
 
 	// 弾の飛ぶスピード
 	const float kBulletSpeed = 0.5f;
@@ -251,8 +374,6 @@ void Player::FireBullet()
 		newBullet->Initialize(modelBullet_, camera_, spawnPosition, bulletVelocity, kShotDistanceMax);
 		bullets_->push_back(newBullet);
 	}
-
-
 }
 
 #pragma region マップとの衝突判定
@@ -565,10 +686,7 @@ void Player::OnCollision(const Bullet* bullet) {
 }
 
 // 通常
-void Player::BehaviorRootInitialize() {
-
-	// velocity_.y = 0.0f;
-}
+void Player::BehaviorRootInitialize() { isAirAttack_ = false; }
 void Player::BehaviorRootUpdate() {
 
 	// 1. 移動入力
@@ -722,13 +840,16 @@ void Player::BehaviorAirUpdate() {
 		wallJumpLockTimer_ -= (1.0f / 60.0f) * gTimeScale;
 	}
 
-	InputMoveAir();
-	Turn();
+	if (!isAirAttack_) {
+		InputMoveAir();
+		Turn();
+		velocity_.x = std::clamp(velocity_.x, -kLimitAirSpeed, kLimitAirSpeed);
+	} else {
+		velocity_.x *= (1.0f - kAirDeceleration * gTimeScale);
+	}
+
 	// 落下速度
 	velocity_.y -= (kGravityAcceleration / 60.0f) * gTimeScale;
-
-	// 速度制限
-	velocity_.x = std::clamp(velocity_.x, -kLimitAirSpeed, kLimitAirSpeed);
 	velocity_.y = std::max(velocity_.y, -kLimitFallSpeed);
 
 	CollisionMapInfo collisionMapInfo = {};
@@ -741,6 +862,7 @@ void Player::BehaviorAirUpdate() {
 	// 接地判定
 	if (collisionMapInfo.landing && justJumpedTimer_ <= 0.0f) {
 		onGround_ = true;
+		isAirAttack_ = false;
 		velocity_.x *= (1.0f - kAttenuationLanding);
 		velocity_.y = 0.0f;
 		behaviorRequest_ = Behavior::kRoot;
@@ -753,7 +875,15 @@ void Player::BehaviorAirUpdate() {
 		behaviorRequest_ = Behavior::kWall;
 		return;
 	}
+
+	if (!isAirAttack_ && attackInputTimer_ > 0.0f) {
+		isAirAttack_ = true;
+		behaviorRequest_ = Behavior::kAttack;
+		attackInputTimer_ = 0.0f;
+		return;
+	}
 }
+
 // 壁
 void Player::BehaviorWallInitialize() {
 
@@ -834,115 +964,4 @@ void Player::BehaviorWallUpdate() {
 		behaviorRequest_ = Behavior::kAir;
 		return;
 	}
-}
-
-void Player::Draw() {
-	// 3Dモデルを描画
-	model_->Draw(worldTransform_, *camera_);
-	if (behavior_ == Behavior::kAttack && attackType == AttackType::kChargeAttack) {
-		switch (attackPhase_) {
-		case AttackPhase::kReservoir:
-			break;
-		case AttackPhase::kAction:
-		case AttackPhase::kRecovery:
-			modelAttack_->Draw(worldTransformAttack_, *camera_);
-			break;
-		}
-	}
-}
-
-void Player::Update() {
-
-	if (behavior_ != Behavior::kDeath && gameScene_ != nullptr) {
-		if (!gameScene_->IsGameStart()) {
-			WorldTransformUpdate(worldTransform_);
-			return; // カウントダウン中は動きを止める
-		}
-	}
-
-	if (behaviorRequest_ != Behavior::kUnknown) {
-		// 振るまいを変更する
-		behavior_ = behaviorRequest_;
-		// 各振るまいごとの初期化を実行
-		switch (behavior_) {
-		case Behavior::kRoot:
-		default:
-			BehaviorRootInitialize();
-			break;
-		case Behavior::kAir:
-			BehaviorAirInitialize();
-			break;
-		case Behavior::kWall:
-
-			BehaviorWallInitialize();
-			break;
-		case Behavior::kAttack:
-			BehaviorAttackInitialize();
-			break;
-		case Behavior::kDeath:
-
-			BehaviorDeathInitialize();
-			jumpInputTimer_ = 0.0f;
-			attackInputTimer_ = 0.0f;
-			break;
-		}
-		// 振るまいリクエストをリセット
-		behaviorRequest_ = Behavior::kUnknown;
-	}
-
-	if (behavior_ != Behavior::kDeath) {
-		if (Input::GetInstance()->TriggerKey(DIK_SPACE)) {
-			jumpInputTimer_ = jumpBufferTime_;
-		}
-
-		if (jumpInputTimer_ > 0.0f) {
-			jumpInputTimer_ -= (1.0f / 60.0f) * gTimeScale;
-			if (jumpInputTimer_ < 0.0f) {
-				jumpInputTimer_ = 0.0f;
-			}
-		}
-
-
-		if (behavior_ != Behavior::kAttack) {
-		
-			if (Input::GetInstance()->TriggerKey(DIK_J)) {
-				attackInputTimer_ = kAttackBufferTime_;
-				attackType = AttackType::kChargeAttack;
-			} else if (Input::GetInstance()->TriggerKey(DIK_K)) {
-				attackInputTimer_ = kAttackBufferTime_;
-				attackType = AttackType ::kShotAttack;
-			}
-		}
-
-		if (attackInputTimer_ > 0.0f) {
-			attackInputTimer_ -= (1.0f / 60.0f) * gTimeScale;
-		}
-		
-
-		if (justJumpedTimer_ > 0.0f) {
-			justJumpedTimer_ -= (1.0f / 60.0f) * gTimeScale;
-		}
-	}
-
-	switch (behavior_) {
-	case Behavior::kRoot:
-	default:
-		BehaviorRootUpdate();
-		break;
-	case Behavior::kAir:
-		BehaviorAirUpdate();
-		break;
-	case Behavior::kWall:
-		BehaviorWallUpdate();
-		break;
-	case Behavior::kAttack:
-		BehaviorAttackUpdate();
-		break;
-	case Behavior::kDeath:
-		BehaviorDeathUpdate();
-		break;
-	}
-
-	WorldTransformUpdate(worldTransform_);
-	WorldTransformUpdate(worldTransformAttack_);
 }
