@@ -4,7 +4,7 @@
 #include <array>
 #include <list>
 #include "ICameraTarget.h"
-#include "Math.h"
+#include "MyMath.h"
 
 class MapChipField;
 class Enemy;

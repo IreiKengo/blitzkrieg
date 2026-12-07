@@ -1,5 +1,5 @@
 #include "DeathParticles.h"
-#include "Math.h"
+#include "MyMath.h"
 #include <algorithm>
 #include <cmath>
 #include <random>

@@ -1,6 +1,6 @@
 #include "ClearScene.h"
 #include <numbers>
-#include "Math.h"
+#include "MyMath.h"
 #include "Fade.h"
 #include "Skydome.h"
 #include "ModelManager.h"

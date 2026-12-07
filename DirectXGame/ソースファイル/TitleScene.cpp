@@ -3,7 +3,7 @@
 #include "Skydome.h"
 #include "MapChipField.h"
 #include "CameraController.h"
-#include "Math.h"
+#include "MyMath.h"
 #include "Enemy.h"
 #include "Bullet.h"
 #include "Fade.h"

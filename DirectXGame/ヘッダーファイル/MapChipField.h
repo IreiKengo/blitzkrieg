@@ -2,7 +2,7 @@
 #include "KamataEngine.h"
 #include <vector>
 #include <string>
-#include "Math.h"
+#include "MyMath.h"
 
 
 

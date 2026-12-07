@@ -16,7 +16,7 @@
     <ProjectGuid>{21b76583-db5e-4750-b00c-fbcf46abce48}</ProjectGuid>
     <RootNamespace>DirectXGame</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
-    <ProjectName>AL4</ProjectName>
+    <ProjectName>blitzkrieg</ProjectName>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
@@ -64,7 +64,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_WINDOWS;_DEBUG;USE_IMGUI;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)ヘッダーファイル;$(ProjectDir)ソースファイル;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
@@ -87,7 +87,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_WINDOWS;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)ヘッダーファイル;$(ProjectDir)ソースファイル;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <Optimization>MinSpace</Optimization>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
@@ -107,26 +107,26 @@
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="CameraController.cpp" />
-    <ClCompile Include="ChargeEnemy.cpp" />
-    <ClCompile Include="ClearScene.cpp" />
-    <ClCompile Include="Enemy.cpp" />
-    <ClCompile Include="Bullet.cpp" />
-    <ClCompile Include="Fade.cpp" />
-    <ClCompile Include="GameOverScene.cpp" />
-    <ClCompile Include="GameScene.cpp" />
-    <ClCompile Include="HitEffect.cpp" />
-    <ClCompile Include="IScene.cpp" />
+    <ClCompile Include="ソースファイル\CameraController.cpp" />
+    <ClCompile Include="ソースファイル\ChargeEnemy.cpp" />
+    <ClCompile Include="ソースファイル\ClearScene.cpp" />
+    <ClCompile Include="ソースファイル\Enemy.cpp" />
+    <ClCompile Include="ソースファイル\Bullet.cpp" />
+    <ClCompile Include="ソースファイル\Fade.cpp" />
+    <ClCompile Include="ソースファイル\GameOverScene.cpp" />
+    <ClCompile Include="ソースファイル\GameScene.cpp" />
+    <ClCompile Include="ソースファイル\HitEffect.cpp" />
+    <ClCompile Include="ソースファイル\IScene.cpp" />
     <ClCompile Include="main.cpp" />
-    <ClCompile Include="MapChipField.cpp" />
-    <ClCompile Include="Math.cpp" />
-    <ClCompile Include="ModelManager.cpp" />
-    <ClCompile Include="Player.cpp" />
-    <ClCompile Include="SceneManager.cpp" />
-    <ClCompile Include="ShotEnemy.cpp" />
-    <ClCompile Include="Skydome.cpp" />
-    <ClCompile Include="DeathParticles.cpp" />
-    <ClCompile Include="TitleScene.cpp" />
+    <ClCompile Include="ソースファイル\MapChipField.cpp" />
+    <ClCompile Include="ソースファイル\MyMath.cpp" />
+    <ClCompile Include="ソースファイル\ModelManager.cpp" />
+    <ClCompile Include="ソースファイル\Player.cpp" />
+    <ClCompile Include="ソースファイル\SceneManager.cpp" />
+    <ClCompile Include="ソースファイル\ShotEnemy.cpp" />
+    <ClCompile Include="ソースファイル\Skydome.cpp" />
+    <ClCompile Include="ソースファイル\DeathParticles.cpp" />
+    <ClCompile Include="ソースファイル\TitleScene.cpp" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Resources\shaders\TerrainPS.hlsl">
@@ -204,26 +204,26 @@
     <None Include="Resources\shaders\Sprite.hlsli" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="CameraController.h" />
-    <ClInclude Include="ClearScene.h" />
-    <ClInclude Include="DeathParticles.h" />
-    <ClInclude Include="Enemy.h" />
-    <ClInclude Include="ChargeEnemy.h" />
-    <ClInclude Include="Bullet.h" />
-    <ClInclude Include="Fade.h" />
-    <ClInclude Include="ModelManager.h" />
-    <ClInclude Include="GameOverScene.h" />
-    <ClInclude Include="GameScene.h" />
-    <ClInclude Include="HitEffect.h" />
-    <ClInclude Include="ICameraTarget.h" />
-    <ClInclude Include="IScene.h" />
-    <ClInclude Include="MapChipField.h" />
-    <ClInclude Include="Math.h" />
-    <ClInclude Include="Player.h" />
-    <ClInclude Include="SceneManager.h" />
-    <ClInclude Include="ShotEnemy.h" />
-    <ClInclude Include="Skydome.h" />
-    <ClInclude Include="TitleScene.h" />
+    <ClInclude Include="ヘッダーファイル\CameraController.h" />
+    <ClInclude Include="ヘッダーファイル\ClearScene.h" />
+    <ClInclude Include="ヘッダーファイル\DeathParticles.h" />
+    <ClInclude Include="ヘッダーファイル\Enemy.h" />
+    <ClInclude Include="ヘッダーファイル\ChargeEnemy.h" />
+    <ClInclude Include="ヘッダーファイル\Bullet.h" />
+    <ClInclude Include="ヘッダーファイル\Fade.h" />
+    <ClInclude Include="ヘッダーファイル\ModelManager.h" />
+    <ClInclude Include="ヘッダーファイル\GameOverScene.h" />
+    <ClInclude Include="ヘッダーファイル\GameScene.h" />
+    <ClInclude Include="ヘッダーファイル\HitEffect.h" />
+    <ClInclude Include="ヘッダーファイル\ICameraTarget.h" />
+    <ClInclude Include="ヘッダーファイル\IScene.h" />
+    <ClInclude Include="ヘッダーファイル\MapChipField.h" />
+    <ClInclude Include="ヘッダーファイル\MyMath.h" />
+    <ClInclude Include="ヘッダーファイル\Player.h" />
+    <ClInclude Include="ヘッダーファイル\SceneManager.h" />
+    <ClInclude Include="ヘッダーファイル\ShotEnemy.h" />
+    <ClInclude Include="ヘッダーファイル\Skydome.h" />
+    <ClInclude Include="ヘッダーファイル\TitleScene.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

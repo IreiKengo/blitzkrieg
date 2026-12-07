@@ -2,7 +2,7 @@
 #include <random>
 #include<numbers>
 #include <cassert>
-#include "Math.h"
+#include "MyMath.h"
 
 using namespace KamataEngine;
 
