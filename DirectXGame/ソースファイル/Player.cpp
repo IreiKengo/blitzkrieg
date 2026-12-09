@@ -241,7 +241,12 @@ void Player::Turn() {
 void Player::ChargeAttack() {
 
 	// 攻撃速度
-	const Vector3 attackVelocity = {0.8f, 0.0f, 0.0f};
+	 Vector3 attackVelocity = {0.0f, 0.0f, 0.0f};
+	if (!isAirAttack_) {
+		attackVelocity.x = 1.0f;
+	} else {
+		attackVelocity.x = 0.5f;
+	}
 
 	switch (attackPhase_) {
 		// 溜め
@@ -270,16 +275,21 @@ void Player::ChargeAttack() {
 		worldTransform_.scale_.y = EaseInOut(1.6f, 0.7f, t);
 		// 余韻動作に移行
 		if (attackParameter_ >= kActionTime) {
-			attackPhase_ = AttackPhase::kRecovery;
-			attackParameter_ = 0.0f; // カウンターリセット
+			if (!isAirAttack_) {
+				attackPhase_ = AttackPhase::kRecovery;
+				attackParameter_ = 0.0f; // カウンターリセット
+			} else {
+				worldTransform_.scale_ = {1.0f, 1.0f, 1.0f};
+				velocity_.x *= 0.35f;
+				behaviorRequest_ = Behavior::kAir;
+			}
+			
 		}
 	} break;
 		// 余韻
 	case AttackPhase::kRecovery: {
 
-		if (!isAirAttack_) {
 			velocity_ = {};
-		}
 
 		float t = static_cast<float>(attackParameter_) / recoveryTime;
 		worldTransform_.scale_.z = EaseInOut(1.3f, 1.0f, t);
@@ -316,8 +326,8 @@ void Player::ShotAttack() {
 			//空中攻撃はノックバッグ
 			if (isAirAttack_) {
 				float backDir = (lrDirection_ == LRDirection::kRight) ? -1.0f : 1.0f;
-				velocity_.x = backDir * 0.25f;
-				velocity_.y = 0.15f;
+				velocity_.x = backDir * 0.1f;
+				velocity_.y = 0.06f;
 			}
 		}
 		break;
